@@ -1,20 +1,20 @@
 <script lang="ts">
     import * as titles from "../../Constant/ComponentTitle";
 
-    let { setView, selected }  = $props();
+    let { view = $bindable() }  = $props();
 </script>
 
 <div id="navBar">
     <button
         class="sectionTab"
-        class:active={selected === titles.MARKET}
-        on:click={() => setView(titles.MARKET)}>
+        class:active={view === titles.MARKET}
+        onclick={() => view = titles.MARKET}>
         <h4>Industry trend</h4>
     </button>
     <button
         class="sectionTab"
-        class:active={selected === titles.SUPPLIER}
-        on:click={() => setView(titles.SUPPLIER)}>
+        class:active={view === titles.SUPPLIER}
+        onclick={() => view = titles.SUPPLIER}>
         <h4>Explore Suppliers</h4>
     </button>
 </div>

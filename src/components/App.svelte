@@ -3,24 +3,20 @@
     import * as titles from "../Constant/ComponentTitle";
     import Navigation from "./Utilities/Navigation.svelte";
     import Market from "./Section/Market.svelte";
+    import type { Component } from "svelte";
 
-    const views = {
-        market: Market,
-        supplier: Supplier
-    };
+    let views: Record<string, Component>= {};
+    views[titles.MARKET] = Market;
+    views[titles.SUPPLIER] = Supplier;
 
     let selected: string = $state(titles.SUPPLIER);
     let View = $derived(views[selected] ?? Supplier);
-
-    function setView(view: string): void {
-        selected = view;
-    }
 </script>
 
-<Navigation bind:selected={selected} bind:setView={setView}/>
+<Navigation bind:view={selected}/>
 
 <div id="sections">
-    <svelte:component this={View} />
+    <View/>
 </div>
 
 <style>
@@ -29,7 +25,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 98.75vw;
-    height: 90vh;
+    width: 100%;
+    height: 93vh;
  }
 </style>
