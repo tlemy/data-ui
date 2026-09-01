@@ -7,55 +7,59 @@
     import { SupplierDto } from "../../Dto/SupplierDto";
 
     const client: SupplierClient = SupplierClient.getInstance();
-    const limit: number = 10; // TODO: load from config
+    const limit: number = 60;
 
-    let nextSuppliers: SupplierDto[] = $state([]);
+    let pages: SupplierDto[][] = $state([]);
     let suppliers: SupplierDto[] = $state([]);
-    let maxAmount: bigint = $state(100000000000); // 10 000 000 000
+    let currentPage: number = $state(0);
+    let totalPages: number = $state(1);
+    let maxAmount: bigint = $state(100000000000n);
+    let isLoading: boolean = $state(false);
 
     let chartCanvas: HTMLCanvasElement | null = null;
     let chart: any = null;
     let selectedIndex: number | null = $state(null);
-    
+
     onMount(() => {
         initSuppliers();
     });
 
     function getLastAmount(lastSup: SupplierDto | undefined): bigint
     {
-        if (lastSup)
-        {
-            return lastSup.getAmountCents();
-        }
-        else
-        {
-            return maxAmount;
-        }
+        return lastSup ? lastSup.getAmountCents() : maxAmount;
     }
 
-    function initSuppliers()
-    {
-        client.getSupplierMultiSelect(maxAmount, limit)
-            .then(supps => {
-                suppliers = supps;
-                maxAmount = getLastAmount(supps.at(supps.length - 1));
+    async function initSuppliers() {
+        if (isLoading) return;
 
-                console.log("1", supps);
-                
-                client.getSupplierMultiSelect(maxAmount, limit)
-                    .then(supps => {
+        isLoading = true;
 
-                        console.log("2", supps);
-                        nextSuppliers = supps;
-                        maxAmount = getLastAmount(supps.at(supps.length - 1));
-                        // initialize chart after we have the first page
-                        createChart();
-                        // select first supplier after DOM updates so the element exists
-                        if (suppliers.length > 0) {
-                            tick().then(() => selectIndex(0));
-                        }
-                    });
-            });
+        try {
+            const firstPage = await client.getSupplierMultiSelect(maxAmount, limit);
+            if (firstPage.length === 0) {
+                suppliers = [];
+                pages = [];
+                currentPage = 0;
+                totalPages = 1;
+                isLoading = false;
+                return;
+            }
+
+            pages = [firstPage];
+            suppliers = firstPage;
+            currentPage = 0;
+            totalPages = pages.length;
+            maxAmount = getLastAmount(firstPage.at(firstPage.length - 1));
+
+            createChart();
+
+            await tick();
+            if (suppliers.length > 0) {
+                selectIndex(0);
+            }
+        } finally {
+            isLoading = false;
+        }
     }
 
     function createChart()
@@ -70,7 +74,11 @@
 
         const defaultColor = 'rgba(54, 162, 235, 0.6)';
         const selectedColor = 'rgba(8, 63, 135, 1)';
-        const backgroundColor = data.map((_, i) => (selectedIndex === i ? selectedColor : defaultColor));
+        const backgroundColor = data.map((_: any, i: number) => (selectedIndex === i ? selectedColor : defaultColor));
+
+        if (chart) {
+            chart.destroy();
+        }
 
         chart = new Chart(chartCanvas, {
             type: 'bar',
@@ -94,7 +102,15 @@
                 animation: false,
                 responsive: true,
                 maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: false
+                    }
+                },
                 scales: {
+                    x: {
+                        display: false
+                    },
                     y: {
                         beginAtZero: true
                     }
@@ -115,7 +131,7 @@
             const v: any = s.getAmountCents();
             return typeof v === 'bigint' ? Number(v) : v;
         });
-        // update background colors to reflect selection
+
         const defaultColor = 'rgba(54, 162, 235, 0.6)';
         const selectedColor = 'rgba(8, 63, 135, 1)';
         chart.data.datasets[0].backgroundColor = chart.data.labels.map((_: any, i: number) => (selectedIndex === i ? selectedColor : defaultColor));
@@ -125,13 +141,11 @@
     function formatDollar(value: number | string | bigint) {
         const n = typeof value === 'bigint' ? Number(value) : Number(value || 0);
         const rounded = Math.round(n);
-        // use locale formatting then replace commas with spaces
         return '$ ' + rounded.toLocaleString().replace(/,/g, ' ');
     }
 
     function selectIndex(idx: number) {
         selectedIndex = idx;
-        // highlight list item and scroll to it
         const el = document.querySelector(`.supplier-list li[data-index="${idx}"]`) as HTMLElement | null;
         if (el) {
             el.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -140,7 +154,6 @@
     }
 
     function handleListClick(idx: number) {
-        // toggle selection
         if (selectedIndex === idx) {
             selectedIndex = null;
         } else {
@@ -148,23 +161,60 @@
         }
         updateChart();
     }
-    function updateSuppliers()
-    {
-        client.getSupplierMultiSelect(maxAmount, limit)
-            .then(supps => {
-                // merge the previously loaded nextSuppliers into the main list
-                suppliers = suppliers.concat(nextSuppliers);
 
-                // shift: set nextSuppliers to the freshly fetched page
-                nextSuppliers = supps;
+    async function goToPreviousPage() {
+        if (currentPage <= 0 || isLoading) return;
 
-                // update maxAmount based on the newly fetched nextSuppliers
-                maxAmount = getLastAmount(supps.at(supps.length - 1));
+        currentPage -= 1;
+        suppliers = pages[currentPage] ?? [];
+        selectedIndex = null;
+        updateChart();
 
-                // clear any selection (indices may shift) and update chart to reflect new suppliers
-                selectedIndex = null;
-                updateChart();
-            });
+        await tick();
+        if (suppliers.length > 0) {
+            selectIndex(0);
+        }
+    }
+
+    async function goToNextPage() {
+        if (isLoading) return;
+
+        if (currentPage < pages.length - 1) {
+            currentPage += 1;
+            suppliers = pages[currentPage] ?? [];
+            selectedIndex = null;
+            updateChart();
+
+            await tick();
+            if (suppliers.length > 0) {
+                selectIndex(0);
+            }
+            return;
+        }
+
+        isLoading = true;
+
+        try {
+            const nextPage = await client.getSupplierMultiSelect(maxAmount, limit);
+            if (nextPage.length === 0) {
+                return;
+            }
+
+            pages = [...pages, nextPage];
+            currentPage = pages.length - 1;
+            suppliers = nextPage;
+            totalPages = pages.length;
+            maxAmount = getLastAmount(nextPage.at(nextPage.length - 1));
+            selectedIndex = null;
+            createChart();
+
+            await tick();
+            if (suppliers.length > 0) {
+                selectIndex(0);
+            }
+        } finally {
+            isLoading = false;
+        }
     }
 
     onDestroy(() => {
@@ -177,12 +227,23 @@
 
 <SectionContainer title={titles.SUPPLIER}>
     <div class="supplier-section">
-        <div class="supplier-header">
-            <button class="next-btn" onclick={() => updateSuppliers()}>Next</button>
+        <div class="chart-legend" aria-label="Chart legend">
+            <span class="chart-legend-swatch"></span>
+            <span>Amount (CAD)</span>
         </div>
 
         <div class="chart-wrapper">
             <canvas bind:this={chartCanvas}></canvas>
+        </div>
+
+        <div class="supplier-pagination" aria-label="Supplier pagination">
+            <button class="page-btn" type="button" onclick={goToPreviousPage} disabled={currentPage === 0 || isLoading} aria-label="Previous page">
+                ←
+            </button>
+            <span class="page-indicator">{currentPage + 1} / {totalPages}</span>
+            <button class="page-btn" type="button" onclick={goToNextPage} disabled={isLoading} aria-label="Next page">
+                →
+            </button>
         </div>
 
         <ul class="supplier-list">
@@ -205,26 +266,71 @@
 </SectionContainer>
 
 <style>
-    .supplier-header {
+    .supplier-section {
         display: flex;
-        justify-content: flex-end;
-        margin-bottom: 8px;
+        flex-direction: column;
+        height: 100%;
     }
 
-    .next-btn {
+    .supplier-pagination {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 12px;
+        margin: 8px 0 12px;
+    }
+
+    .page-btn {
         background: #2673eb;
         color: white;
         border: none;
-        padding: 8px;
-        border-radius: 6px;
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
         cursor: pointer;
-        margin: 8px;
+        font-size: 1.2rem;
+        line-height: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
     }
 
-    .chart-wrapper {    
+    .page-btn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+
+    .page-indicator {
+        min-width: 110px;
+        text-align: center;
+        font-weight: 600;
+        color: #1f2937;
+    }
+
+    .chart-legend {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0 0 8px auto;
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: #1f2937;
+        margin-top: 8px;
+    }
+
+    .chart-legend-swatch {
+        width: 14px;
+        height: 14px;
+        background: rgba(54, 162, 235, 0.6);
+        border-radius: 2px;
+        display: inline-block;
+    }
+
+    .chart-wrapper {
         width: 100%;
         height: 320px;
-        margin-bottom: 16px;
+        margin-bottom: 8px;
+        flex: 0 0 320px;
     }
 
     canvas {
@@ -238,7 +344,6 @@
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
         gap: 12px;
-        /* make list take remaining space and scroll internally */
         flex: 1 1 auto;
         overflow: auto;
         -webkit-overflow-scrolling: touch;
@@ -263,15 +368,24 @@
         cursor: pointer;
     }
 
-    .supplier-rect:focus {
-        outline: 3px solid rgba(38,115,235,0.2);
+    .supplier-rect:focus,
+    .page-btn:focus,
+    .plus-btn:focus {
+        outline: none;
+        box-shadow: none;
+    }
+
+    .supplier-rect,
+    .page-btn,
+    .plus-btn {
+        user-select: none;
+        -webkit-user-select: none;
     }
 
     .amount {
         font-weight: 600;
         color: #333;
     }
-
 
     .supplier-list li.selected .supplier-rect {
         background: #0a3f87;
@@ -305,21 +419,6 @@
         display: inline-flex;
         align-items: center;
         justify-content: center;
-    }
-
-    /* new layout: keep header and chart fixed, list scrolls */
-    .supplier-section {
-        display: flex;
-        flex-direction: column;
-        height: 100%;
-    }
-
-    .supplier-header {
-        flex: 0 0 auto;
-    }
-
-    .chart-wrapper {
-        flex: 0 0 320px;
     }
 </style>
 
