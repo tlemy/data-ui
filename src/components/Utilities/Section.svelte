@@ -8,7 +8,6 @@
 
 <style>
     .section {
-        border: 1px solid red;
         width: 90rem;
         height: 100%;
     }

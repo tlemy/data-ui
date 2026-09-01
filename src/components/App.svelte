@@ -21,7 +21,6 @@
 
 <style>
  #sections {
-    background-color: bisque;
     display: flex;
     align-items: center;
     justify-content: center;
