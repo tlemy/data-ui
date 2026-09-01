@@ -1,6 +1,6 @@
 <script lang="ts">
     import Chart from 'chart.js/auto';
-    import { onMount, onDestroy } from "svelte";
+    import { onMount, onDestroy, tick } from "svelte";
     import SectionContainer from "../Utilities/Section.svelte";
     import * as titles from "../../Constant/ComponentTitle";
     import { SupplierClient } from "../../Client/SupplierClient";
@@ -50,6 +50,10 @@
                         maxAmount = getLastAmount(supps.at(supps.length - 1));
                         // initialize chart after we have the first page
                         createChart();
+                        // select first supplier after DOM updates so the element exists
+                        if (suppliers.length > 0) {
+                            tick().then(() => selectIndex(0));
+                        }
                     });
             });
     }
@@ -189,6 +193,10 @@
                             <h6>{sup.getSeaoName()}</h6>
                             <p class="amount">{formatDollar(typeof sup.getAmountCents() === 'bigint' ? Number(sup.getAmountCents()) : sup.getAmountCents())}</p>
                         </button>
+
+                        {#if selectedIndex === i}
+                            <button type="button" class="plus-btn" onclick={() => {  }} aria-label="Add supplier">+</button>
+                        {/if}
                     </li>
                 {/each}
             {/if}
@@ -240,6 +248,7 @@
         background: transparent;
         border-radius: 6px;
         padding: 0;
+        position: relative;
     }
 
     .supplier-rect {
@@ -277,6 +286,25 @@
 
     .supplier-list li:hover {
         transform: translateY(-1px);
+    }
+
+    .plus-btn {
+        position: absolute;
+        top: 8px;
+        right: 8px;
+        background: #2673eb;
+        color: white;
+        border: none;
+        padding: 8px;
+        border-radius: 6px;
+        cursor: pointer;
+        margin: 8px;
+        font-weight: 700;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+        z-index: 3;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
     }
 
     /* new layout: keep header and chart fixed, list scrolls */
