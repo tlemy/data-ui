@@ -172,26 +172,28 @@
 </script>
 
 <SectionContainer title={titles.SUPPLIER}>
-    <div class="supplier-header">
-        <button class="next-btn" onclick={() => updateSuppliers()}>Next</button>
-    </div>
+    <div class="supplier-section">
+        <div class="supplier-header">
+            <button class="next-btn" onclick={() => updateSuppliers()}>Next</button>
+        </div>
 
-    <div class="chart-wrapper">
-        <canvas bind:this={chartCanvas}></canvas>
-    </div>
+        <div class="chart-wrapper">
+            <canvas bind:this={chartCanvas}></canvas>
+        </div>
 
-    <ul class="supplier-list">
-        {#if suppliers.length > 0}
-            {#each suppliers as sup, i}
-                <li data-index={i} class:selected={selectedIndex === i}>
-                    <button type="button" class="supplier-rect" onclick={() => handleListClick(i)}>
-                        <h6>{sup.getSeaoName()}</h6>
-                        <p class="amount">{formatDollar(typeof sup.getAmountCents() === 'bigint' ? Number(sup.getAmountCents()) : sup.getAmountCents())}</p>
-                    </button>
-                </li>
-            {/each}
-        {/if}
-    </ul>
+        <ul class="supplier-list">
+            {#if suppliers.length > 0}
+                {#each suppliers as sup, i}
+                    <li data-index={i} class:selected={selectedIndex === i}>
+                        <button type="button" class="supplier-rect" onclick={() => handleListClick(i)}>
+                            <h6>{sup.getSeaoName()}</h6>
+                            <p class="amount">{formatDollar(typeof sup.getAmountCents() === 'bigint' ? Number(sup.getAmountCents()) : sup.getAmountCents())}</p>
+                        </button>
+                    </li>
+                {/each}
+            {/if}
+        </ul>
+    </div>
 </SectionContainer>
 
 <style>
@@ -228,6 +230,10 @@
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
         gap: 12px;
+        /* make list take remaining space and scroll internally */
+        flex: 1 1 auto;
+        overflow: auto;
+        -webkit-overflow-scrolling: touch;
     }
 
     .supplier-list li {
@@ -271,6 +277,21 @@
 
     .supplier-list li:hover {
         transform: translateY(-1px);
+    }
+
+    /* new layout: keep header and chart fixed, list scrolls */
+    .supplier-section {
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+    }
+
+    .supplier-header {
+        flex: 0 0 auto;
+    }
+
+    .chart-wrapper {
+        flex: 0 0 320px;
     }
 </style>
 
