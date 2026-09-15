@@ -15,7 +15,7 @@
         class="sectionTab"
         class:active={view === titles.SUPPLIER}
         onclick={() => view = titles.SUPPLIER}>
-        <h4>Explore Suppliers</h4>
+        <h4>Explore Competitors</h4>
     </button>
 </div>
 

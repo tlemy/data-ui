@@ -1,4 +1,5 @@
-export class SupplierDto {
+export class SupplierDto
+{
     private seaoName: string;
     private amountCents: bigint;
     

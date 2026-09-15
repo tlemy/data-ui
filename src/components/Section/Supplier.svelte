@@ -7,13 +7,13 @@
     import { SupplierDto } from "../../Dto/SupplierDto";
 
     const client: SupplierClient = SupplierClient.getInstance();
-    const limit: number = 60;
+    const limit: number = 78;
 
     let pages: SupplierDto[][] = $state([]);
     let suppliers: SupplierDto[] = $state([]);
     let currentPage: number = $state(0);
     let totalPages: number = $state(1);
-    let maxAmount: bigint = $state(100000000000n);
+    let maxAmount: bigint = $state(BigInt(100000000000));
     let isLoading: boolean = $state(false);
 
     let chartCanvas: HTMLCanvasElement | null = null;
